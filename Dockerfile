@@ -26,6 +26,7 @@ COPY . .
 
 ENV SKIP_ENV_VALIDATION=true
 ENV NODE_ENV=production
+ENV NODE_OPTIONS="--max-old-space-size=1536"
 RUN npm run build
 
 # ------------------------------------------------------------------------------
@@ -35,6 +36,7 @@ FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV NODE_OPTIONS="--max-old-space-size=512"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
