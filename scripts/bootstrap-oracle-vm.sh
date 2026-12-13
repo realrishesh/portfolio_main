@@ -12,7 +12,7 @@ fi
 echo "==> 1. Updating system packages..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update && apt-get upgrade -y
-apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades iptables-persistent
+apt-get install -y ca-certificates curl gnupg fail2ban unattended-upgrades iptables-persistent netfilter-persistent
 
 echo "==> 2. Configuring 2 GB swap (vital for 1 GB AMD micro or memory spikes)..."
 if ! swapon --show | grep -q '/swapfile'; then
