@@ -242,8 +242,27 @@ function hydrateSnapshot(
 }
 
 async function fetchPublishedSnapshotFromDb(): Promise<PortfolioSnapshot> {
+  if (
+    process.env.NEXT_PHASE === "phase-production-build" ||
+    process.env.SKIP_ENV_VALIDATION === "true"
+  ) {
+    return hydrateSnapshot(
+      { settings: null, theme: null, sections: [], items: [], media: [] },
+      null,
+      false,
+      false,
+    );
+  }
+
   const db = getDb();
-  let [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
+  let snap: typeof schema.publishedSnapshot.$inferSelect | undefined;
+  try {
+    [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
+  } catch {
+    await seedDatabase();
+    [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
+  }
+
   if (!snap) {
     await seedDatabase();
     [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
@@ -271,8 +290,17 @@ export const getCachedPublishedPortfolio = unstable_cache(
 
 export async function getDraftPortfolio(includePhone = true): Promise<PortfolioSnapshot> {
   const db = getDb();
-  const [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
-  const draftPayload = await buildPublishedPayloadFromDraft();
+  let snap: typeof schema.publishedSnapshot.$inferSelect | undefined;
+  let draftPayload: Awaited<ReturnType<typeof buildPublishedPayloadFromDraft>>;
+  try {
+    [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
+    draftPayload = await buildPublishedPayloadFromDraft();
+  } catch {
+    await seedDatabase();
+    [snap] = await db.select().from(schema.publishedSnapshot).limit(1);
+    draftPayload = await buildPublishedPayloadFromDraft();
+  }
+
   if (!draftPayload.settings) {
     await seedDatabase();
     const reseeded = await buildPublishedPayloadFromDraft();
