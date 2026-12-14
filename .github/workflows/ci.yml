@@ -15,7 +15,7 @@ jobs:
     name: Lint, Typecheck, Audit & Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -58,7 +58,7 @@ jobs:
     env:
       HAS_ORACLE_DEPLOY: ${{ secrets.ORACLE_HOST != '' && secrets.ORACLE_SSH_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up QEMU (for arm64 & amd64 cross-builds)
         uses: docker/setup-qemu-action@v3
