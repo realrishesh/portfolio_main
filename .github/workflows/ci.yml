@@ -55,6 +55,8 @@ jobs:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      HAS_ORACLE_DEPLOY: ${{ secrets.ORACLE_HOST != '' && secrets.ORACLE_SSH_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -82,13 +84,13 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Deploy to Oracle VM over SSH
-        if: ${{ secrets.ORACLE_HOST != '' && secrets.ORACLE_SSH_KEY != '' }}
+        if: env.HAS_ORACLE_DEPLOY == 'true'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ORACLE_HOST }}
           username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
           key: ${{ secrets.ORACLE_SSH_KEY }}
           script: |
-            cd ~/rishesh-portfolio
+            cd ~/portfolio_main 2>/dev/null || cd ~/rishesh-portfolio
             git pull --ff-only
             PORTFOLIO_IMAGE="ghcr.io/${{ github.repository }}:latest" bash scripts/deploy.sh
