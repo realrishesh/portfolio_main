@@ -13,9 +13,11 @@ import {
 export function PortfolioShell({
   snapshot,
   adminBasePath = "/admin",
+  turnstileSiteKey = "",
 }: {
   snapshot: PortfolioSnapshot;
   adminBasePath?: string;
+  turnstileSiteKey?: string;
 }) {
   const { settings, theme, sections, mediaMap, isPreview } = snapshot;
 
@@ -74,6 +76,7 @@ export function PortfolioShell({
               settings={settings}
               theme={theme}
               mediaMap={mediaMap}
+              turnstileSiteKey={turnstileSiteKey}
             />
           ))}
       </main>

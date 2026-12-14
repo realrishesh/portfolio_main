@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 import { getDb, getSqlite, schema } from "@/db";
 
 export interface RateLimitResult {
@@ -8,15 +8,24 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+const RATE_LIMIT_STALE_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 export function getClientIp(headers: Headers, trustProxy: boolean): string {
   if (trustProxy) {
-    const xff = headers.get("x-forwarded-for");
-    if (xff) {
-      const first = xff.split(",")[0]?.trim();
-      if (first) return first;
-    }
+    // Prefer X-Real-IP written directly from the peer socket by Caddy (`header_up X-Real-IP {remote_host}`)
     const realIp = headers.get("x-real-ip")?.trim();
     if (realIp) return realIp;
+
+    // Fallback: use the rightmost X-Forwarded-For entry appended by the reverse proxy
+    const xff = headers.get("x-forwarded-for");
+    if (xff) {
+      const parts = xff
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last) return last;
+    }
   }
   return "127.0.0.1";
 }
@@ -39,6 +48,12 @@ export function consumeRateLimit(
   const now = Date.now();
 
   const tx = sqlite.transaction(() => {
+    if (Math.random() < 0.02) {
+      db.delete(schema.rateLimits)
+        .where(lt(schema.rateLimits.lastRefillMs, now - RATE_LIMIT_STALE_MS))
+        .run();
+    }
+
     const [existing] = db
       .select()
       .from(schema.rateLimits)

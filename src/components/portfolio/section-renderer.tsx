@@ -25,7 +25,7 @@ import type {
 } from "@/lib/portfolio-data";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { Badge, Button } from "@/components/ui/primitives";
-import { sanitizeExternalUrl } from "@/lib/utils";
+import { sanitizeExternalUrl, sanitizeHref } from "@/lib/utils";
 import { HeroBackdrop } from "./hero-backdrop";
 import {
   AnimatedCounter,
@@ -42,6 +42,7 @@ interface SectionRendererProps {
   settings: PublicSiteSettings;
   theme: PublicTheme;
   mediaMap: Record<string, PublicMediaAsset>;
+  turnstileSiteKey?: string;
 }
 
 function SectionHeader({
@@ -77,6 +78,7 @@ export function SectionRenderer({
   settings,
   theme,
   mediaMap,
+  turnstileSiteKey = "",
 }: SectionRendererProps) {
   if (!section.enabled) return null;
 
@@ -89,9 +91,19 @@ export function SectionRenderer({
   if (section.key === "hero") {
     const badgeText = String(section.content.badge || settings.location || "Portfolio");
     const primaryLabel = String(section.content.primaryCtaLabel || "Explore Projects");
-    const primaryHref = String(section.content.primaryCtaHref || "#projects");
+    const primaryHref = sanitizeHref(
+      typeof section.content.primaryCtaHref === "string"
+        ? section.content.primaryCtaHref
+        : "",
+      "#projects",
+    );
     const secondaryLabel = String(section.content.secondaryCtaLabel || "Get in Touch");
-    const secondaryHref = String(section.content.secondaryCtaHref || "#contact");
+    const secondaryHref = sanitizeHref(
+      typeof section.content.secondaryCtaHref === "string"
+        ? section.content.secondaryCtaHref
+        : "",
+      "#contact",
+    );
 
     const socials = [
       { label: "GitHub", url: sanitizeExternalUrl(settings.socialLinks.github), icon: Github },
@@ -803,7 +815,10 @@ export function SectionRenderer({
             </div>
           </div>
 
-          <ContactForm turnstileEnabled={settings.turnstileEnabled} />
+          <ContactForm
+            turnstileEnabled={settings.turnstileEnabled}
+            turnstileSiteKey={turnstileSiteKey}
+          />
         </div>
       </section>
     );

@@ -40,10 +40,18 @@ fi
 usermod -aG docker "${SUDO_USER:-ubuntu}" || true
 
 echo "==> 4. Opening HTTP (80) & HTTPS (443) in Oracle Ubuntu iptables..."
-# OCI Ubuntu images include a REJECT rule in iptables INPUT chain by default
-iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-iptables -C INPUT -p udp --dport 443 -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
+# OCI Ubuntu images include a REJECT rule in iptables INPUT chain by default; insert before REJECT
+REJECT_LINE="$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" { print $1; exit }')"
+insert_before_reject() {
+  if [ -n "$REJECT_LINE" ]; then
+    iptables -I INPUT "$REJECT_LINE" "$@"
+  else
+    iptables -A INPUT "$@"
+  fi
+}
+iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || insert_before_reject -m state --state NEW -p tcp --dport 80 -j ACCEPT
+iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || insert_before_reject -m state --state NEW -p tcp --dport 443 -j ACCEPT
+iptables -C INPUT -p udp --dport 443 -j ACCEPT 2>/dev/null || insert_before_reject -m state --state NEW -p udp --dport 443 -j ACCEPT
 netfilter-persistent save
 
 echo "==> 5. Enabling unattended security updates & fail2ban..."

@@ -4,19 +4,100 @@ import { useEffect, useRef, useState } from "react";
 import { Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button, Input, Textarea } from "@/components/ui/primitives";
 
-export function ContactForm({ turnstileEnabled }: { turnstileEnabled: boolean }) {
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          callback: (token: string) => void;
+          "expired-callback"?: () => void;
+          "error-callback"?: () => void;
+        },
+      ) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
+    };
+  }
+}
+
+export function ContactForm({
+  turnstileEnabled,
+  turnstileSiteKey = "",
+}: {
+  turnstileEnabled: boolean;
+  turnstileSiteKey?: string;
+}) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
+  const [turnstileToken, setTurnstileToken] = useState("");
   const renderedAtRef = useRef<number>(0);
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [feedback, setFeedback] = useState("");
+
+  const effectiveSiteKey =
+    turnstileSiteKey || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
   useEffect(() => {
     renderedAtRef.current = Date.now();
   }, []);
+
+  useEffect(() => {
+    if (!turnstileEnabled || !effectiveSiteKey) return;
+
+    let cancelled = false;
+    const mountWidget = () => {
+      if (cancelled || !turnstileContainerRef.current || !window.turnstile) return;
+      if (turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(
+        turnstileContainerRef.current,
+        {
+          sitekey: effectiveSiteKey,
+          callback: (token) => setTurnstileToken(token),
+          "expired-callback": () => setTurnstileToken(""),
+          "error-callback": () => setTurnstileToken(""),
+        },
+      );
+    };
+
+    if (window.turnstile) {
+      mountWidget();
+    } else {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        'script[src^="https://challenges.cloudflare.com/turnstile/"]',
+      );
+      const script = existingScript ?? document.createElement("script");
+      if (!existingScript) {
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", mountWidget);
+      return () => {
+        cancelled = true;
+        script.removeEventListener("load", mountWidget);
+        if (turnstileWidgetIdRef.current && window.turnstile) {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+          turnstileWidgetIdRef.current = null;
+        }
+      };
+    }
+
+    return () => {
+      cancelled = true;
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [turnstileEnabled, effectiveSiteKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,12 +115,17 @@ export function ContactForm({ turnstileEnabled }: { turnstileEnabled: boolean })
           body,
           website,
           renderedAt: renderedAtRef.current,
+          turnstileToken,
         }),
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setStatus("error");
         setFeedback(data.error || "Unable to send message right now.");
+        if (turnstileWidgetIdRef.current && window.turnstile) {
+          window.turnstile.reset(turnstileWidgetIdRef.current);
+          setTurnstileToken("");
+        }
         return;
       }
 
@@ -49,6 +135,10 @@ export function ContactForm({ turnstileEnabled }: { turnstileEnabled: boolean })
       setEmail("");
       setSubject("");
       setBody("");
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+        setTurnstileToken("");
+      }
     } catch {
       setStatus("error");
       setFeedback("Network error. Please try again.");
@@ -128,11 +218,8 @@ export function ContactForm({ turnstileEnabled }: { turnstileEnabled: boolean })
         />
       </div>
 
-      {turnstileEnabled && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? (
-        <div
-          className="cf-turnstile"
-          data-sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
-        />
+      {turnstileEnabled && effectiveSiteKey ? (
+        <div ref={turnstileContainerRef} className="min-h-[65px]" />
       ) : null}
 
       {feedback ? (

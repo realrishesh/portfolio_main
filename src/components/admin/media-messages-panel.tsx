@@ -204,16 +204,12 @@ export function MessagesPanel({
         <h3 className="font-display text-lg font-bold">
           Messages Inbox ({messages.length})
         </h3>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            window.location.assign("/api/admin/messages?format=csv");
-          }}
-        >
-          <Download className="h-3.5 w-3.5" />
-          <span>Export CSV</span>
-        </Button>
+        <a href="/api/admin/messages?format=csv" download="portfolio-messages.csv">
+          <Button variant="secondary" size="sm" type="button">
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </Button>
+        </a>
       </div>
 
       {messages.length === 0 ? (

@@ -20,6 +20,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withAdminAuth(request, async ({ session, ip }) => {
+    const contentLength = Number(request.headers.get("content-length") || "0");
+    if (contentLength > MAX_UPLOAD_BYTES + 65536) {
+      return NextResponse.json(
+        { error: "File exceeds the 5 MB upload cap." },
+        { status: 413 },
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("file");
     const altText = String(formData.get("altText") || "").trim().slice(0, 300);

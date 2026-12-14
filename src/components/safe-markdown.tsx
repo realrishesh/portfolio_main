@@ -1,7 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize from "rehype-sanitize";
-import { cn } from "@/lib/utils";
+import { cn, sanitizeHref } from "@/lib/utils";
 
 interface SafeMarkdownProps {
   content: string;
@@ -23,10 +23,7 @@ export function SafeMarkdown({ content, className }: SafeMarkdownProps) {
         rehypePlugins={[rehypeSanitize]}
         components={{
           a: ({ href, children, ...props }) => {
-            const safeHref =
-              href && (href.startsWith("https://") || href.startsWith("http://") || href.startsWith("/") || href.startsWith("#"))
-                ? href
-                : "#";
+            const safeHref = sanitizeHref(href, "#");
             const isExternal = safeHref.startsWith("http");
             return (
               <a

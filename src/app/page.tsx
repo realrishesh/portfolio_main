@@ -40,6 +40,8 @@ export default async function HomePage({
   };
 
   const adminBasePath = process.env.ADMIN_BASE_PATH || "/admin";
+  const turnstileSiteKey =
+    process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
   return (
     <>
@@ -49,7 +51,11 @@ export default async function HomePage({
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <PortfolioShell snapshot={snapshot} adminBasePath={adminBasePath} />
+      <PortfolioShell
+        snapshot={snapshot}
+        adminBasePath={adminBasePath}
+        turnstileSiteKey={turnstileSiteKey}
+      />
     </>
   );
 }

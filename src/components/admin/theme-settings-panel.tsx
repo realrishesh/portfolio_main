@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { Save } from "lucide-react";
 import type { PublicMediaAsset, PublicSiteSettings, PublicTheme } from "@/lib/portfolio-data";
 import { Button, Card, Input, Switch, Textarea } from "@/components/ui/primitives";
@@ -20,11 +20,14 @@ export function ThemePanel({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { isDirty, isSubmitting },
     reset,
   } = useForm<ThemeFormValues>({ defaultValues: theme });
+
+  const threeDEnabled = useWatch({ control, name: "threeDEnabled" });
+  const cursorEffectEnabled = useWatch({ control, name: "cursorEffectEnabled" });
 
   useEffect(() => {
     reset(theme);
@@ -177,7 +180,7 @@ export function ThemePanel({
               </div>
             </div>
             <Switch
-              checked={watch("threeDEnabled")}
+              checked={threeDEnabled}
               onCheckedChange={(v) => setValue("threeDEnabled", v, { shouldDirty: true })}
             />
           </div>
@@ -190,7 +193,7 @@ export function ThemePanel({
               </div>
             </div>
             <Switch
-              checked={watch("cursorEffectEnabled")}
+              checked={cursorEffectEnabled}
               onCheckedChange={(v) =>
                 setValue("cursorEffectEnabled", v, { shouldDirty: true })
               }
@@ -256,6 +259,8 @@ export function ThemePanel({
   );
 }
 
+type SettingsFormValues = PublicSiteSettings & { rolesText: string };
+
 export function SettingsPanel({
   settings,
   mediaMap,
@@ -267,20 +272,29 @@ export function SettingsPanel({
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: "success" | "error") => void;
 }) {
-  const [rolesInput, setRolesInput] = useState(settings.rotatingRoles.join(" | "));
-
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { isDirty, isSubmitting },
-  } = useForm<PublicSiteSettings>({ defaultValues: settings });
+  } = useForm<SettingsFormValues>({
+    defaultValues: {
+      ...settings,
+      rolesText: settings.rotatingRoles.join(" | "),
+    },
+  });
+
+  const showPhonePublicly = useWatch({ control, name: "showPhonePublicly" });
+  const maintenanceMode = useWatch({ control, name: "maintenanceMode" });
+  const turnstileEnabled = useWatch({ control, name: "turnstileEnabled" });
 
   useEffect(() => {
-    reset(settings);
-    setRolesInput(settings.rotatingRoles.join(" | "));
+    reset({
+      ...settings,
+      rolesText: settings.rotatingRoles.join(" | "),
+    });
   }, [settings, reset]);
 
   useEffect(() => {
@@ -294,19 +308,20 @@ export function SettingsPanel({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [isDirty]);
 
-  const onSubmit = async (values: PublicSiteSettings) => {
-    const rotatingRoles = rolesInput
+  const onSubmit = async (values: SettingsFormValues) => {
+    const { rolesText, ...rest } = values;
+    const rotatingRoles = rolesText
       .split("|")
       .map((s) => s.trim())
       .filter(Boolean);
 
     const payload = {
-      ...values,
+      ...rest,
       rotatingRoles: rotatingRoles.length > 0 ? rotatingRoles : ["AI/ML"],
-      avatarMediaId: values.avatarMediaId || null,
-      resumeMediaId: values.resumeMediaId || null,
-      ogImageMediaId: values.ogImageMediaId || null,
-      faviconMediaId: values.faviconMediaId || null,
+      avatarMediaId: rest.avatarMediaId || null,
+      resumeMediaId: rest.resumeMediaId || null,
+      ogImageMediaId: rest.ogImageMediaId || null,
+      faviconMediaId: rest.faviconMediaId || null,
     };
 
     const res = await fetch("/api/admin/settings", {
@@ -317,7 +332,10 @@ export function SettingsPanel({
 
     if (res.ok) {
       onToast("Site settings saved to draft.");
-      reset(payload);
+      reset({
+        ...payload,
+        rolesText: payload.rotatingRoles.join(" | "),
+      });
       await onRefresh();
     } else {
       const err = (await res.json()) as { error?: string };
@@ -369,8 +387,7 @@ export function SettingsPanel({
               Rotating Hero Roles (pipe `|` separated)
             </label>
             <Input
-              value={rolesInput}
-              onChange={(e) => setRolesInput(e.target.value)}
+              {...register("rolesText")}
               placeholder="AI/ML | Data-Driven Systems | Event Leadership"
             />
           </div>
@@ -401,7 +418,7 @@ export function SettingsPanel({
               <div className="text-xs text-[var(--text-muted)]">OFF by default</div>
             </div>
             <Switch
-              checked={watch("showPhonePublicly")}
+              checked={showPhonePublicly}
               onCheckedChange={(v) =>
                 setValue("showPhonePublicly", v, { shouldDirty: true })
               }
@@ -520,7 +537,7 @@ export function SettingsPanel({
               </div>
             </div>
             <Switch
-              checked={watch("maintenanceMode")}
+              checked={maintenanceMode}
               onCheckedChange={(v) =>
                 setValue("maintenanceMode", v, { shouldDirty: true })
               }
@@ -534,7 +551,7 @@ export function SettingsPanel({
               </div>
             </div>
             <Switch
-              checked={watch("turnstileEnabled")}
+              checked={turnstileEnabled}
               onCheckedChange={(v) =>
                 setValue("turnstileEnabled", v, { shouldDirty: true })
               }

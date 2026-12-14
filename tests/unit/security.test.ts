@@ -8,9 +8,9 @@ import { runMigrations } from "@/db/migrate";
 import { isAllowlistedAdminEmail, resetEnvCacheForTesting } from "@/lib/env";
 import { buildContentSecurityPolicy } from "@/lib/security/headers";
 import { verifyRequestOrigin } from "@/lib/security/origin";
-import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { detectMagicFileKind, processAndStoreUpload } from "@/lib/security/uploads";
-import { sanitizeExternalUrl } from "@/lib/utils";
+import { sanitizeExternalUrl, sanitizeHref } from "@/lib/utils";
 
 describe("Security primitives", () => {
   const testDbPath = path.join(os.tmpdir(), `portfolio-sec-${Date.now()}.db`);
@@ -117,5 +117,44 @@ describe("Security primitives", () => {
     expect(sanitizeExternalUrl("javascript:alert(1)")).toBe("");
     expect(sanitizeExternalUrl("data:text/html,<script>alert(1)</script>")).toBe("");
     expect(sanitizeExternalUrl("not a url")).toBe("");
+  });
+
+  it("sanitizes CTA hrefs while allowing safe anchors and relative paths", () => {
+    expect(sanitizeHref("#projects")).toBe("#projects");
+    expect(sanitizeHref("/projects/tds")).toBe("/projects/tds");
+    expect(sanitizeHref("https://github.com/rishesh")).toBe("https://github.com/rishesh");
+    expect(sanitizeHref("//evil.example.com", "#projects")).toBe("#projects");
+    expect(sanitizeHref("javascript:alert(1)", "#contact")).toBe("#contact");
+    expect(sanitizeHref("data:text/html,xss", "#")).toBe("#");
+  });
+
+  it("prevents X-Forwarded-For spoofing in getClientIp", () => {
+    const h1 = new Headers({
+      "x-forwarded-for": "1.1.1.1, 203.0.113.5",
+      "x-real-ip": "203.0.113.5",
+    });
+    expect(getClientIp(h1, true)).toBe("203.0.113.5");
+
+    const h2 = new Headers({
+      "x-forwarded-for": "1.1.1.1, 198.51.100.9",
+    });
+    expect(getClientIp(h2, true)).toBe("198.51.100.9");
+    expect(getClientIp(h1, false)).toBe("127.0.0.1");
+  });
+
+  it("rejects spoofed x-forwarded-host in verifyRequestOrigin", () => {
+    process.env.TRUST_PROXY = "true";
+    resetEnvCacheForTesting();
+    const spoofedReq = new Request("http://localhost:3000/api/contact", {
+      method: "POST",
+      headers: {
+        origin: "https://evil.example.com",
+        "x-forwarded-host": "evil.example.com",
+        host: "localhost:3000",
+      },
+    });
+    expect(verifyRequestOrigin(spoofedReq)).toBe(false);
+    process.env.TRUST_PROXY = "false";
+    resetEnvCacheForTesting();
   });
 });

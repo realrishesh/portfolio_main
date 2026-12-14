@@ -61,3 +61,16 @@ export function sanitizeExternalUrl(raw: string | null | undefined): string {
     return "";
   }
 }
+
+/**
+ * Sanitizes anchor/CTA hrefs: allows #fragment, relative /path (not //protocol-relative),
+ * or safe http/https URLs. Rejects javascript:, data:, vbscript:, etc.
+ */
+export function sanitizeHref(raw: string | null | undefined, fallback = "#"): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("#")) return trimmed;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  return sanitizeExternalUrl(trimmed) || fallback;
+}
